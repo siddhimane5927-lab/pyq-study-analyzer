@@ -65,21 +65,21 @@ with st.sidebar:
     st.markdown("---")
     st.caption("Built with Python, PyMuPDF, NumPy, Gemini API & Streamlit")
 
-# --- DYNAMIC THEME CSS (DARK INDIGO vs LIGHT MODE) ---
+# --- DYNAMIC THEME CSS (FULL TEXT & WIDGET VISIBILITY FOR DARK INDIGO & LIGHT MODE) ---
 if st.session_state.theme_mode == "Dark Indigo":
     bg_main = "#0F172A"
     bg_sidebar = "#1E293B"
     card_bg = "#1E293B"
     card_border = "#334155"
     text_primary = "#F8FAFC"
-    text_muted = "#94A3B8"
+    text_muted = "#CBD5E1"
     accent = "#6366F1"
     hero_grad = "linear-gradient(135deg, #1E1B4B 0%, #312E81 50%, #1E293B 100%)"
 else:
     bg_main = "#F8FAFC"
     bg_sidebar = "#FFFFFF"
     card_bg = "#FFFFFF"
-    card_border = "#E2E8F0"
+    card_border = "#CBD5E1"
     text_primary = "#0F172A"
     text_muted = "#475569"
     accent = "#4F46E5"
@@ -93,13 +93,52 @@ st.markdown(
     html, body, [class*="css"] {{
         font-family: 'Inter', sans-serif;
     }}
-    .stApp {{
-        background-color: {bg_main};
-        color: {text_primary};
+    .stApp, [data-testid="stAppViewContainer"], [data-testid="stHeader"] {{
+        background-color: {bg_main} !important;
+        color: {text_primary} !important;
     }}
-    section[data-testid="stSidebar"] {{
-        background-color: {bg_sidebar};
+    /* Force readable text across all headings, paragraphs, lists, labels, and markdown */
+    .stApp h1, .stApp h2, .stApp h3, .stApp h4,
+    .stApp p, .stApp li, .stApp label, .stApp span,
+    [data-testid="stMarkdownContainer"] * {{
+        color: {text_primary} !important;
+    }}
+    .stApp small, [data-testid="stCaptionContainer"] * {{
+        color: {text_muted} !important;
+    }}
+    /* Sidebar styling */
+    section[data-testid="stSidebar"], section[data-testid="stSidebar"] > div {{
+        background-color: {bg_sidebar} !important;
         border-right: 1px solid {card_border};
+    }}
+    section[data-testid="stSidebar"] * {{
+        color: {text_primary} !important;
+    }}
+    /* File uploaders, dropdowns, expanders, and chat inputs */
+    [data-testid="stFileUploader"] section,
+    [data-baseweb="select"] > div,
+    [data-testid="stExpander"],
+    [data-testid="stChatInput"] textarea,
+    [data-testid="stAlert"] {{
+        background-color: {card_bg} !important;
+        color: {text_primary} !important;
+        border-color: {card_border} !important;
+    }}
+    [data-testid="stExpander"] summary,
+    [data-testid="stExpander"] summary * {{
+        color: {text_primary} !important;
+        background-color: {card_bg} !important;
+    }}
+    /* Keep primary button text crisp white in both modes */
+    button[kind="primary"], button[kind="primary"] * {{
+        background-color: {accent} !important;
+        color: #FFFFFF !important;
+        border-color: {accent} !important;
+    }}
+    button[kind="secondary"], button[kind="secondary"] * {{
+        background-color: {card_bg} !important;
+        color: {text_primary} !important;
+        border-color: {card_border} !important;
     }}
     .hero-card {{
         background: {hero_grad};
@@ -107,17 +146,17 @@ st.markdown(
         border-radius: 16px;
         padding: 1.6rem 2rem;
         margin-bottom: 1.5rem;
-        box-shadow: 0 4px 20px rgba(0, 0, 0, 0.12);
+        box-shadow: 0 4px 20px rgba(0, 0, 0, 0.15);
     }}
     .hero-title {{
         font-size: 2.1rem;
         font-weight: 700;
-        color: {text_primary};
+        color: {text_primary} !important;
         margin-bottom: 0.35rem;
         letter-spacing: -0.02em;
     }}
     .hero-subtitle {{
-        color: {text_muted};
+        color: {text_muted} !important;
         font-size: 1.02rem;
         line-height: 1.5;
     }}
@@ -126,7 +165,7 @@ st.markdown(
         border: 1px solid {card_border};
         border-radius: 14px;
         padding: 1rem 1.25rem;
-        box-shadow: 0 2px 10px rgba(0, 0, 0, 0.06);
+        box-shadow: 0 2px 10px rgba(0, 0, 0, 0.08);
         transition: transform 0.2s ease, border-color 0.2s ease;
     }}
     div[data-testid="stMetric"]:hover {{
@@ -148,6 +187,7 @@ st.markdown(
         border-radius: 10px 10px 0 0;
         padding: 10px 18px;
         font-weight: 600;
+        color: {text_primary} !important;
     }}
     </style>
     """,
