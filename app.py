@@ -93,15 +93,16 @@ st.markdown(
     html, body, [class*="css"] {{
         font-family: 'Inter', sans-serif;
     }}
-    .stApp, [data-testid="stAppViewContainer"], [data-testid="stHeader"] {{
-        background-color: {bg_main} !important;
+/* File uploaders, dropdowns, expanders, and chat inputs */
+    [data-testid="stFileUploader"] section,
+    [data-baseweb="select"] > div,
+    [data-testid="stExpander"],
+    [data-testid="stChatInput"] textarea,
+    [data-testid="stAlert"] {{
+        background-color: {card_bg} !important;
         color: {text_primary} !important;
+        border-color: {card_border} !important;
     }}
-    /* Force readable text across all headings, paragraphs, lists, labels, and markdown */
-    .stApp h1, .stApp h2, .stApp h3, .stApp h4,
-    .stApp p, .stApp li, .stApp label, .stApp span,
-    [data-testid="stMarkdownContainer"] * {{
-        color: {text_primary} !important;
     }}
     .stApp small, [data-testid="stCaptionContainer"] * {{
         color: {text_muted} !important;
