@@ -5,7 +5,10 @@ for mod in list(sys.modules.keys()):
         sys.modules.pop(mod, None)
 
 import os
+import re
+import datetime
 import tempfile
+import fitz  # PyMuPDF (already installed!)
 import streamlit as st
 
 from extractor import extract_text_from_pdf, extract_questions
@@ -36,7 +39,7 @@ for key, default in [
     if key not in st.session_state:
         st.session_state[key] = default
 
-# --- SIDEBAR: THEME SWITCHER & FILE UPLOAD ---
+# --- SIDEBAR: THEME SWITCHER, EXAM COUNTDOWN & FILE UPLOAD ---
 with st.sidebar:
     st.markdown("### 🎨 Appearance")
     theme_choice = st.radio(
@@ -46,6 +49,16 @@ with st.sidebar:
         label_visibility="collapsed",
     )
     st.session_state.theme_mode = theme_choice
+
+    st.markdown("---")
+    st.markdown("### ⏳ Exam Countdown")
+    default_exam_date = datetime.date.today() + datetime.timedelta(days=14)
+    exam_date = st.date_input(
+        "Target Exam Date",
+        value=default_exam_date,
+        min_value=datetime.date.today(),
+    )
+    days_left = (exam_date - datetime.date.today()).days
 
     st.markdown("---")
     st.header("📂 Upload Study PDFs")
@@ -65,7 +78,7 @@ with st.sidebar:
     st.markdown("---")
     st.caption("Built with Python, PyMuPDF, NumPy, Gemini API & Streamlit")
 
-# --- DYNAMIC THEME CSS (FULL TEXT & WIDGET VISIBILITY FOR DARK INDIGO & LIGHT MODE) ---
+# --- DYNAMIC THEME CSS ---
 if st.session_state.theme_mode == "Dark Indigo":
     bg_main = "#0F172A"
     bg_sidebar = "#1E293B"
@@ -93,21 +106,18 @@ st.markdown(
     html, body, [class*="css"] {{
         font-family: 'Inter', sans-serif;
     }}
-/* File uploaders, dropdowns, expanders, and chat inputs */
-    [data-testid="stFileUploader"] section,
-    [data-baseweb="select"] > div,
-    [data-testid="stExpander"],
-    [data-testid="stChatInput"] textarea,
-    [data-testid="stAlert"] {{
-        background-color: {card_bg} !important;
+    .stApp, [data-testid="stAppViewContainer"], [data-testid="stHeader"] {{
+        background-color: {bg_main} !important;
         color: {text_primary} !important;
-        border-color: {card_border} !important;
     }}
+    .stApp h1, .stApp h2, .stApp h3, .stApp h4,
+    .stApp p, .stApp li, .stApp label, .stApp span,
+    [data-testid="stMarkdownContainer"] * {{
+        color: {text_primary} !important;
     }}
     .stApp small, [data-testid="stCaptionContainer"] * {{
         color: {text_muted} !important;
     }}
-    /* Sidebar styling */
     section[data-testid="stSidebar"], section[data-testid="stSidebar"] > div {{
         background-color: {bg_sidebar} !important;
         border-right: 1px solid {card_border};
@@ -115,12 +125,15 @@ st.markdown(
     section[data-testid="stSidebar"] * {{
         color: {text_primary} !important;
     }}
-    /* File uploaders, dropdowns, expanders, and chat inputs */
     [data-testid="stFileUploader"] section,
     [data-baseweb="select"] > div,
     [data-testid="stExpander"],
     [data-testid="stChatInput"] textarea,
-    [data-testid="stAlert"] {{
+    [data-testid="stDateInput"] input,
+    [data-testid="stAlert"],
+    [data-testid="stAlert"] > div,
+    [data-testid="stNotification"],
+    [data-testid="stNotification"] > div {{
         background-color: {card_bg} !important;
         color: {text_primary} !important;
         border-color: {card_border} !important;
@@ -130,7 +143,6 @@ st.markdown(
         color: {text_primary} !important;
         background-color: {card_bg} !important;
     }}
-    /* Keep primary button text crisp white in both modes */
     button[kind="primary"], button[kind="primary"] * {{
         background-color: {accent} !important;
         color: #FFFFFF !important;
@@ -216,6 +228,32 @@ def save_uploaded_file(uploaded_file) -> str:
         return tmp.name
 
 
+def markdown_to_pdf_bytes(title: str, md_text: str) -> bytes:
+    """Convert generated cheat sheet text into a clean multi-page PDF using PyMuPDF."""
+    doc = fitz.open()
+    clean_text = re.sub(r"[#*`]+", "", md_text)
+    clean_text = clean_text.encode("latin-1", "replace").decode("latin-1")
+
+    lines = clean_text.splitlines()
+    page = doc.new_page(width=595, height=842)  # A4 size
+    y = 50
+    page.insert_text((45, y), f"{title} - Revision Cheat Sheet", fontsize=15, fontname="helv")
+    y += 28
+
+    for raw_line in lines:
+        wrapped = [raw_line[i : i + 88] for i in range(0, max(len(raw_line), 1), 88)]
+        for w_line in wrapped:
+            if y > 790:
+                page = doc.new_page(width=595, height=842)
+                y = 50
+            page.insert_text((45, y), w_line, fontsize=10, fontname="helv")
+            y += 15
+
+    pdf_bytes = doc.tobytes()
+    doc.close()
+    return pdf_bytes
+
+
 # Handle Sample PDF from data/ folder
 if demo_btn:
     sample_files = [f for f in os.listdir("data") if f.lower().endswith(".pdf")] if os.path.exists("data") else []
@@ -273,10 +311,19 @@ else:
         subj_sem = selected_subject.get("semester", "General")
         units = selected_subject.get("units", [])
 
-        m1, m2, m3 = st.columns(3)
+        # Calculate daily study pace from Exam Countdown
+        if days_left > 0 and len(units) > 0:
+            pace_label = f"{days_left} Days ({round(len(units) / days_left, 2)} units/day)"
+        elif days_left == 0:
+            pace_label = "Exam Today! 🔥"
+        else:
+            pace_label = f"{days_left} Days Left"
+
+        m1, m2, m3, m4 = st.columns(4)
         m1.metric("Detected Subjects", len(subjects))
-        m2.metric("Units in Selected Subject", len(units))
-        m3.metric("PYQ Questions Parsed", len(st.session_state.pyq_questions))
+        m2.metric("Units in Subject", len(units))
+        m3.metric("PYQs Parsed", len(st.session_state.pyq_questions))
+        m4.metric("⏳ Exam Countdown", pace_label)
 
         st.write("")
 
@@ -289,7 +336,7 @@ else:
             ]
         )
 
-        # TAB 1: SYLLABUS ROADMAP + ONE-CLICK CHEAT SHEET GENERATOR
+        # TAB 1: SYLLABUS ROADMAP + ONE-CLICK CHEAT SHEET GENERATOR (MD + PDF)
         with tab1:
             col_left, col_right = st.columns([3, 2])
             with col_left:
@@ -311,12 +358,24 @@ else:
 
             if subj_title in st.session_state.cheat_sheets:
                 st.success(f"✨ AI Study Plan & Cheat Sheet Ready for **{subj_title}**")
-                st.download_button(
-                    label="⬇️ Download Cheat Sheet (.md)",
-                    data=st.session_state.cheat_sheets[subj_title],
-                    file_name=f"{subj_title.replace(' ', '_')}_Cheat_Sheet.md",
-                    mime="text/markdown",
-                )
+                dl_col1, dl_col2 = st.columns(2)
+                with dl_col1:
+                    st.download_button(
+                        label="⬇️ Download Cheat Sheet (.md)",
+                        data=st.session_state.cheat_sheets[subj_title],
+                        file_name=f"{subj_title.replace(' ', '_')}_Cheat_Sheet.md",
+                        mime="text/markdown",
+                        use_container_width=True,
+                    )
+                with dl_col2:
+                    pdf_data = markdown_to_pdf_bytes(subj_title, st.session_state.cheat_sheets[subj_title])
+                    st.download_button(
+                        label="📄 Download Cheat Sheet (.pdf)",
+                        data=pdf_data,
+                        file_name=f"{subj_title.replace(' ', '_')}_Cheat_Sheet.pdf",
+                        mime="application/pdf",
+                        use_container_width=True,
+                    )
                 with st.expander("📖 View Generated Study Plan & Revision Cheat Sheet", expanded=True):
                     st.markdown(st.session_state.cheat_sheets[subj_title])
                 st.markdown("---")
@@ -443,4 +502,4 @@ else:
                     with st.spinner(f"Analyzing {subj_title} syllabus..."):
                         reply = ask_study_assistant(user_prompt, subj_title, chunks)
                         st.markdown(reply)
-                st.session_state.chat_history.append({"role": "assistant", "content": reply})
+                st.session_state.chat_history.append({"role": "assista
