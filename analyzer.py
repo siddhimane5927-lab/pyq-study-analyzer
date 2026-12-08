@@ -5,13 +5,15 @@ import time
 import math
 from collections import Counter
 import numpy as np
+import streamlit as st
 from dotenv import load_dotenv
 from google import genai
 from google.genai import types
 
 load_dotenv()
 
-client = genai.Client()
+api_key = st.secrets.get("GEMINI_API_KEY") if "GEMINI_API_KEY" in st.secrets else os.getenv("GEMINI_API_KEY")
+client = genai.Client(api_key=api_key)
 
 MODELS_TO_TRY = ["gemini-3.5-flash-lite", "gemini-2.5-flash-lite", "gemini-3.5-flash"]
 
