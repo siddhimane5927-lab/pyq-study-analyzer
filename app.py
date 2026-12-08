@@ -8,7 +8,7 @@ import os
 import re
 import datetime
 import tempfile
-import fitz  # PyMuPDF (already installed!)
+import fitz  # PyMuPDF
 import streamlit as st
 
 from extractor import extract_text_from_pdf, extract_questions
@@ -235,7 +235,7 @@ def markdown_to_pdf_bytes(title: str, md_text: str) -> bytes:
     clean_text = clean_text.encode("latin-1", "replace").decode("latin-1")
 
     lines = clean_text.splitlines()
-    page = doc.new_page(width=595, height=842)  # A4 size
+    page = doc.new_page(width=595, height=842)
     y = 50
     page.insert_text((45, y), f"{title} - Revision Cheat Sheet", fontsize=15, fontname="helv")
     y += 28
@@ -311,7 +311,6 @@ else:
         subj_sem = selected_subject.get("semester", "General")
         units = selected_subject.get("units", [])
 
-        # Calculate daily study pace from Exam Countdown
         if days_left > 0 and len(units) > 0:
             pace_label = f"{days_left} Days ({round(len(units) / days_left, 2)} units/day)"
         elif days_left == 0:
@@ -336,7 +335,7 @@ else:
             ]
         )
 
-        # TAB 1: SYLLABUS ROADMAP + ONE-CLICK CHEAT SHEET GENERATOR (MD + PDF)
+        # TAB 1: SYLLABUS ROADMAP + CHEAT SHEET (MD + PDF)
         with tab1:
             col_left, col_right = st.columns([3, 2])
             with col_left:
@@ -502,4 +501,7 @@ else:
                     with st.spinner(f"Analyzing {subj_title} syllabus..."):
                         reply = ask_study_assistant(user_prompt, subj_title, chunks)
                         st.markdown(reply)
-                st.session_state.chat_history.append({"role": "assista
+
+                st.session_state.chat_history.append(
+                    {"role": "assistant", "content": reply}
+                )
